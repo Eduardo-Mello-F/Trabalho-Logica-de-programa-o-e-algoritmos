@@ -119,7 +119,7 @@ def combat_turn(player_name, player_stats, opponent_name, opponent_stats, player
     """
     # Simplificação: todos os ataques são considerados Dano Físico (AD) contra Armadura (AR)
     
-    # Chance de Acerto: 60% (Pode ser ajustado)
+    # Chance de Acerto: 60% 
     hit_chance = 0.6
     
     print(f"\n{player_name} ataca {opponent_name}!")
