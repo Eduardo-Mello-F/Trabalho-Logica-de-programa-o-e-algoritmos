@@ -1,0 +1,266 @@
+import random
+
+# Estatísticas base Nível 1 dos Campeões (simplificadas para o duelo)
+# HP (Vida), AD (Dano de Ataque), AR (Armadura), MR (Resistência Mágica)
+# Usando valores arredondados e simplificados para o jogo de texto.
+CHAMPIONS = {
+    "Ashe": {"HP": 610, "AD": 59, "AR": 26, "MR": 32},
+    "Volibear": {"HP": 650, "AD": 60, "AR": 31, "MR": 32},
+    "Leona": {"HP": 640, "AD": 60, "AR": 39, "MR": 32},
+    "Zed": {"HP": 650, "AD": 63, "AR": 32, "MR": 32},
+    "LeBlanc": {"HP": 598, "AD": 55, "AR": 21, "MR": 32},
+    "Diana": {"HP": 640, "AD": 57, "AR": 31, "MR": 32},
+}
+
+# Definição das Habilidades Únicas (Simplificadas)
+# A habilidade é um ataque especial que ignora Armadura ou garante acerto crítico.
+SKILLS = {
+    "Ashe": {"name": "Saraivada (W)", "effect": "Ignora 50% da Armadura do alvo por um turno."},
+    "Volibear": {"name": "Espiral Estilhaçadora (Q)", "effect": "Ataque com 100% de chance de acerto e dano base + 10."},
+    "Leona": {"name": "Lâmina Zênite (E)", "effect": "Próximo ataque garante Acerto Crítico (2x Dano)."},
+    "Zed": {"name": "Shuriken Laminado (Q)", "effect": "Dano duas vezes (2x chance de acerto)."},
+    "LeBlanc": {"name": "Selo de Malícia (Q)", "effect": "Dano Mágico (ignora Armadura, usa Resistência Mágica)."},
+    "Diana": {"name": "Cascata Lívida (W)", "effect": "Ganha 50 de Armadura extra no próximo turno."},
+}
+
+def calculate_damage(attacker_ad, defender_armor):
+    """
+    Calcula o dano causado.
+    Dano = AD * (100 / (100 + Armadura))
+    Inclui um fator de aleatoriedade no dano final (variância de +/- 10%).
+    """
+    reduction_factor = 100 / (100 + defender_armor)
+    base_damage = attacker_ad * reduction_factor
+    
+    # Fator de aleatoriedade: dano varia entre 90% e 110% do dano base
+    random_factor = random.uniform(0.9, 1.1)
+    final_damage = int(base_damage * random_factor)
+    
+    # Garante um dano mínimo de 1
+    return max(1, final_damage)
+
+def calculate_magic_damage(attacker_ad, defender_mr):
+    """
+    Calcula o dano mágico causado (usado pela LeBlanc).
+    Dano = AD * (100 / (100 + Resistência Mágica))
+    """
+    reduction_factor = 100 / (100 + defender_mr)
+    base_damage = attacker_ad * reduction_factor
+    
+    # Fator de aleatoriedade: dano varia entre 90% e 110% do dano base
+    random_factor = random.uniform(0.9, 1.1)
+    final_damage = int(base_damage * random_factor)
+    
+    return max(1, final_damage)
+
+def use_skill(player_name, player_stats, opponent_name, opponent_stats):
+    """
+    Executa a habilidade única do campeão.
+    Retorna o HP restante do oponente e o novo streak (resetado para 0).
+    """
+    skill_info = SKILLS[player_name]
+    print(f"\n*** {player_name} usa {skill_info['name']}! ***")
+    print(f"Efeito: {skill_info['effect']}")
+    
+    damage_dealt = 0
+    
+    if player_name == "Ashe":
+        # Ignora 50% da Armadura do alvo
+        temp_armor = opponent_stats["AR"] * 0.5
+        damage_dealt = calculate_damage(player_stats["AD"], temp_armor)
+        opponent_stats["HP"] -= damage_dealt
+        print(f"Dano causado (Armadura reduzida): {damage_dealt}")
+        
+    elif player_name == "Volibear":
+        # 100% de acerto e dano base + 10
+        damage_dealt = calculate_damage(player_stats["AD"] + 10, opponent_stats["AR"])
+        opponent_stats["HP"] -= damage_dealt
+        print(f"Acerto garantido! Dano causado: {damage_dealt}")
+        
+    elif player_name == "Leona":
+        # Acerto Crítico (2x Dano)
+        damage_dealt = calculate_damage(player_stats["AD"], opponent_stats["AR"]) * 2
+        opponent_stats["HP"] -= damage_dealt
+        print(f"Acerto Crítico! Dano causado: {damage_dealt}")
+        
+    elif player_name == "Zed":
+        # Dano duas vezes (2x chance de acerto)
+        # Para a habilidade, vamos garantir o acerto para simplificar a lógica do streak
+        damage_dealt_1 = calculate_damage(player_stats["AD"], opponent_stats["AR"])
+        damage_dealt_2 = calculate_damage(player_stats["AD"], opponent_stats["AR"])
+        damage_dealt = damage_dealt_1 + damage_dealt_2
+        opponent_stats["HP"] -= damage_dealt
+        print(f"Shuriken 1: Acerto! Dano causado: {damage_dealt_1}")
+        print(f"Shuriken 2: Acerto! Dano causado: {damage_dealt_2}")
+        
+    elif player_name == "LeBlanc":
+        # Dano Mágico (ignora Armadura, usa Resistência Mágica)
+        damage_dealt = calculate_magic_damage(player_stats["AD"], opponent_stats["MR"])
+        opponent_stats["HP"] -= damage_dealt
+        print(f"Dano Mágico causado: {damage_dealt}")
+        
+    elif player_name == "Diana":
+        # Ganha 50 de Vida extra temporária (escudo)
+        shield = 50
+        player_stats["HP"] += shield
+        print(f"Diana ganha um escudo de {shield} de Vida temporária!")
+        
+    
+    print(f"Vida restante de {opponent_name}: {max(0, opponent_stats['HP'])}/{CHAMPIONS[opponent_name]['HP']}")
+    
+    # Retorna o HP restante do oponente e o novo streak (resetado para 0)
+    return max(0, opponent_stats["HP"]), 0
+
+
+def combat_turn(player_name, player_stats, opponent_name, opponent_stats, player_streak):
+    """
+    Executa um turno de combate (ataque do jogador), incluindo a chance de acerto.
+    Retorna o HP restante do oponente e o novo streak.
+    """
+    # Simplificação: todos os ataques são considerados Dano Físico (AD) contra Armadura (AR)
+    
+    # Chance de Acerto: 60% (Pode ser ajustado)
+    hit_chance = 0.6
+    
+    print(f"\n{player_name} ataca {opponent_name}!")
+    
+    hit = False
+    if random.random() < hit_chance:
+        damage_dealt = calculate_damage(player_stats["AD"], opponent_stats["AR"])
+        opponent_stats["HP"] -= damage_dealt
+        
+        print(f"Acerto! Dano causado: {damage_dealt}")
+        hit = True
+    else:
+        damage_dealt = 0
+        print("Errou, miseravi! O ataque falhou.")
+        
+    print(f"Vida restante de {opponent_name}: {max(0, opponent_stats['HP'])}/{CHAMPIONS[opponent_name]['HP']}")
+    
+    # Atualiza o contador de streak
+    if hit:
+        player_streak += 1
+    else:
+        player_streak = 0
+        
+    # Retorna o HP restante do oponente e o novo streak
+    return max(0, opponent_stats["HP"]), player_streak
+
+def select_champion(player_number):
+    """
+    Permite ao jogador selecionar um campeão.
+    """
+    available_champions = list(CHAMPIONS.keys())
+    
+    while True:
+        print(f"\n--- Seleção de Campeão - Jogador {player_number} ---")
+        for i, name in enumerate(available_champions):
+            stats = CHAMPIONS[name]
+            print(f"{i+1}. {name} (HP: {stats['HP']}, AD: {stats['AD']}, AR: {stats['AR']}, MR: {stats['MR']}) | Habilidade: {SKILLS[name]['name']}")
+            
+        choice = input("Digite o número do campeão que deseja escolher: ")
+        
+        try:
+            choice_index = int(choice) - 1
+            if 0 <= choice_index < len(available_champions):
+                champion_name = available_champions[choice_index]
+                # Cria uma cópia das estatísticas para que as alterações de HP não afetem o original
+                champion_stats = CHAMPIONS[champion_name].copy() 
+                return champion_name, champion_stats
+            else:
+                print("Escolha inválida. Por favor, digite um número da lista.")
+        except ValueError:
+            print("Entrada inválida. Por favor, digite um número.")
+
+def game_loop():
+    """
+    Loop principal do jogo.
+    """
+    print("=================================================")
+    print("=== Duelo 1v1 de Campeões de League of Legends ===")
+    print("=================================================")
+    
+    # 1. Seleção dos Campeões
+    player1_name, player1_stats = select_champion(1)
+    
+    # Oponente é o único campeão restante
+    available_champions = list(CHAMPIONS.keys())
+    available_champions.remove(player1_name)
+    
+    # Simplificação: O oponente é escolhido aleatoriamente entre os restantes
+    # Para um duelo 1v1 simples, vamos forçar o usuário a escolher o seu e o adversário.
+    print("\n--- Seleção de Oponente ---")
+    
+    # Filtra o campeão do Jogador 1 para a seleção do Oponente
+    opponent_options = {k: v for k, v in CHAMPIONS.items() if k != player1_name}
+    opponent_list = list(opponent_options.keys())
+    
+    while True:
+        print(f"\nSeu campeão: {player1_name}")
+        print("Escolha seu oponente:")
+        for i, name in enumerate(opponent_list):
+            stats = CHAMPIONS[name]
+            print(f"{i+1}. {name} (HP: {stats['HP']}, AD: {stats['AD']}, AR: {stats['AR']}, MR: {stats['MR']}) | Habilidade: {SKILLS[name]['name']}")
+            
+        choice = input("Digite o número do campeão oponente: ")
+        
+        try:
+            choice_index = int(choice) - 1
+            if 0 <= choice_index < len(opponent_list):
+                opponent_name = opponent_list[choice_index]
+                opponent_stats = CHAMPIONS[opponent_name].copy()
+                break
+            else:
+                print("Escolha inválida. Por favor, digite um número da lista.")
+        except ValueError:
+            print("Entrada inválida. Por favor, digite um número.")
+
+    print("\n=================================================")
+    print(f"DUELO: {player1_name} vs {opponent_name}")
+    print("=================================================")
+    
+    current_turn = 1
+    
+    # Variáveis de controle de habilidade e streak
+    player1_streak = 0
+    opponent_streak = 0
+    
+    # 2. Loop de Combate
+    while player1_stats["HP"] > 0 and opponent_stats["HP"] > 0:
+        print(f"\n--- TURNO {current_turn} ---")
+        
+        # Turno do Jogador 1
+        print(f"\n*** Vez de {player1_name} ***")
+        
+        if player1_streak >= 3:
+            print(f"\n!!! HABILIDADE AUTOMÁTICA !!! {player1_name} tem {player1_streak} acertos consecutivos e usa sua habilidade!")
+            opponent_hp_remaining, player1_streak = use_skill(player1_name, player1_stats, opponent_name, opponent_stats)
+        else:
+            input("Pressione Enter para atacar...")
+            opponent_hp_remaining, player1_streak = combat_turn(player1_name, player1_stats, opponent_name, opponent_stats, player1_streak)
+        
+        if opponent_hp_remaining <= 0:
+            print(f"\nVitória de {player1_name}!")
+            break
+            
+        # Turno do Oponente (A I simples - usa habilidade assim que liberada)
+        print(f"\n*** Vez de {opponent_name} ***")
+        
+        if opponent_streak >= 3:
+            print(f"!!! HABILIDADE AUTOMÁTICA !!! {opponent_name} tem {opponent_streak} acertos consecutivos e usa sua habilidade!")
+            player1_hp_remaining, opponent_streak = use_skill(opponent_name, opponent_stats, player1_name, player1_stats)
+        else:
+            player1_hp_remaining, opponent_streak = combat_turn(opponent_name, opponent_stats, player1_name, player1_stats, opponent_streak)
+        
+        if player1_hp_remaining <= 0:
+            print(f"\nVitória de {opponent_name}!")
+            break
+            
+        current_turn += 1
+
+    print("\n=================================================")
+    print("FIM DO DUELO")
+    print("=================================================")
+
+if __name__ == "__main__":
+    game_loop()
